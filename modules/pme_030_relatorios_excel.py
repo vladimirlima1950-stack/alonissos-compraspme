@@ -242,6 +242,12 @@ def generate_excel_report(
         ORDER BY ano_mes ASC
         """
     ).fetchall()
+    
+    # Ajusta dinamicamente o limite inferior do eixo Y
+    min_perf = min(row[3] for row in trend_rows)
+    axis_min = max(0.0, round(min_perf - 0.05, 2))
+        
+    
 
     _style_worksheet_table(
         ws=ws_trend,
@@ -264,10 +270,10 @@ def generate_excel_report(
         chart.y_axis.title = t("chart_global_y_axis", resolved_lang)
         chart.x_axis.title = t("chart_global_x_axis", resolved_lang)
         chart.y_axis.number_format = "0%"
-        chart.y_axis.scaling.min = 0.0
+        chart.y_axis.scaling.min = axis_min
         chart.y_axis.scaling.max = 1.0
         chart.legend = None
-        chart.width = 22
+        chart.width = 30
         chart.height = 12
 
         data_ref = Reference(ws_trend, min_col=4, min_row=1, max_row=len(trend_rows) + 1)
@@ -280,7 +286,7 @@ def generate_excel_report(
             series.graphicalProperties.line.solidFill = "1F3A52"
             series.graphicalProperties.line.width = 28000
             series.marker.symbol = "circle"
-            series.marker.size = 7
+            series.marker.size = 10
             series.marker.graphicalProperties.solidFill = "1F3A52"
             series.marker.graphicalProperties.line.solidFill = "1F3A52"
 
