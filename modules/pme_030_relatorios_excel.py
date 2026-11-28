@@ -266,12 +266,14 @@ def generate_excel_report(
     if len(trend_rows) >= 1:
         chart = LineChart()
         chart.title = t("chart_global_title", resolved_lang)
-        chart.style = 10
+        # chart.style = 10
         chart.y_axis.title = t("chart_global_y_axis", resolved_lang)
         chart.x_axis.title = t("chart_global_x_axis", resolved_lang)
-        chart.y_axis.number_format = "0%"
+        
         chart.y_axis.scaling.min = axis_min
         chart.y_axis.scaling.max = 1.0
+        chart.y_axis.majorUnit = 0.10
+        chart.y_axis.number_format = "0%"
         chart.legend = None
         chart.width = 30
         chart.height = 12
