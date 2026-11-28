@@ -7,16 +7,17 @@ if (!isset($_SESSION['logado']) || $_SESSION['logado'] !== true) {
     exit;
 }
 
-$cliente = $_SESSION['usuario'];
-$emailCliente = $_SESSION['email'];
-$nomeClienteTela = $_SESSION['nome'] ?? $cliente;
+$cliente = (string)$_SESSION['usuario'];
+$emailCliente = (string)$_SESSION['email'];
+$nomeClienteTela = (string)($_SESSION['nome'] ?? $cliente);
+$idiomaCliente = strtolower((string)($_SESSION['idioma'] ?? $_SESSION['lang'] ?? 'pt'));
+if (!in_array($idiomaCliente, ['pt', 'en'], true)) {
+    $idiomaCliente = 'pt';
+}
 
 $railway_base = "https://alonissos-compraspme-production.up.railway.app";
 
-/* ============================================================
-   FUNÇÃO ORIGINAL — NÃO ALTERADA
-============================================================ */
-function enviarArquivoPME($campo, $endpoint, $railway_base) {
+function enviarArquivoPME($campo, $endpoint, $railway_base, $clientId) {
     if (!isset($_FILES[$campo]) || $_FILES[$campo]['error'] !== UPLOAD_ERR_OK) {
         return ['status' => 'erro', 'mensagem' => "Arquivo '$campo' não enviado."];
     }
@@ -24,43 +25,64 @@ function enviarArquivoPME($campo, $endpoint, $railway_base) {
     $arquivo = $_FILES[$campo];
     $ext = strtolower(pathinfo($arquivo['name'], PATHINFO_EXTENSION));
 
-    if ($ext !== "csv") {
-        return ['status' => 'erro', 'mensagem' => "Erro: o arquivo '$campo' deve ser .csv"];
+    if (!in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
+        return [
+            'status' => 'erro',
+            'mensagem' => "Erro: o arquivo '$campo' deve ser .csv, .xlsx ou .xls"
+        ];
     }
 
-    $mime = mime_content_type($arquivo['tmp_name']);
+    $mime = function_exists('mime_content_type')
+        ? (mime_content_type($arquivo['tmp_name']) ?: 'application/octet-stream')
+        : 'application/octet-stream';
 
     $curl = curl_init();
     curl_setopt_array($curl, [
         CURLOPT_URL => "$railway_base/$endpoint",
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => [
-            "file" => curl_file_create($arquivo['tmp_name'], $mime, basename($arquivo['name']))
+            "file" => curl_file_create($arquivo['tmp_name'], $mime, basename($arquivo['name'])),
+            "client_id" => $clientId
         ],
-        CURLOPT_RETURNTRANSFER => true
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 60
     ]);
 
     $resposta = curl_exec($curl);
+    $curlErr = curl_error($curl);
+    $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
     curl_close($curl);
 
-    return json_decode($resposta, true);
+    if ($resposta === false || $resposta === '') {
+        return [
+            'status' => 'erro',
+            'mensagem' => "Falha de comunicação ao enviar '$campo'" . ($curlErr ? ": $curlErr" : "")
+        ];
+    }
+
+    $decoded = json_decode($resposta, true);
+    if (!is_array($decoded)) {
+        return [
+            'status' => 'erro',
+            'mensagem' => "Resposta inválida do servidor (HTTP $httpCode) para '$campo'."
+        ];
+    }
+
+    return $decoded;
 }
 
 $mensagens = [];
 $processado = false;
 
-/* ============================================================
-   PROCESSAMENTO ORIGINAL — NÃO ALTERADO
-============================================================ */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $respPedidos = enviarArquivoPME("pedidos", "upload_pedidos", $railway_base);
-    $respEntregas = enviarArquivoPME("entregas", "upload_entregas", $railway_base);
-    $respLeadtime = enviarArquivoPME("leadtime", "upload_leadtime", $railway_base);
+    $respPedidos = enviarArquivoPME("pedidos", "upload_pedidos", $railway_base, $cliente);
+    $respEntregas = enviarArquivoPME("entregas", "upload_entregas", $railway_base, $cliente);
+    $respLeadtime = enviarArquivoPME("leadtime", "upload_leadtime", $railway_base, $cliente);
 
-    $okPedidos = ($respPedidos['status'] === 'ok');
-    $okEntregas = ($respEntregas['status'] === 'ok');
-    $okLeadtime = ($respLeadtime['status'] === 'ok');
+    $okPedidos = (($respPedidos['status'] ?? '') === 'ok');
+    $okEntregas = (($respEntregas['status'] ?? '') === 'ok');
+    $okLeadtime = (($respLeadtime['status'] ?? '') === 'ok');
 
     $mensagens[] = "Pedidos: " . ($respPedidos['mensagem'] ?? '');
     $mensagens[] = "Entregas: " . ($respEntregas['mensagem'] ?? '');
@@ -75,23 +97,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("INSERT INTO uploads (cliente_id, tipo_arquivo) VALUES (:cliente_id, 'compraspme')");
         $stmt->execute([':cliente_id' => $cliente]);
 
-        // PROCESSAMENTO ORIGINAL — NÃO ALTERADO
-        $curl = curl_init();
-        curl_setopt_array($curl, [
-            CURLOPT_URL => "$railway_base/processar_compraspme?email=" . urlencode($emailCliente) . "&nome=" . urlencode($nomeClienteTela),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 10
+        $queryUrl = http_build_query([
+            'email' => $emailCliente,
+            'nome' => $nomeClienteTela,
+            'client_id' => $cliente,
+            'lang' => $idiomaCliente
         ]);
 
-        curl_exec($curl);
+        $curl = curl_init();
+        curl_setopt_array($curl, [
+            CURLOPT_URL => "$railway_base/processar_compraspme?" . $queryUrl,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 120
+        ]);
+
+        $respProc = curl_exec($curl);
+        $errProc = curl_error($curl);
         curl_close($curl);
+
+        if ($respProc === false && $errProc) {
+            $mensagens[] = "Aviso na chamada de processamento: " . $errProc;
+        } else {
+            $decodedProc = json_decode((string)$respProc, true);
+            if (is_array($decodedProc) && (($decodedProc['status'] ?? '') === 'blocked_missing_leadtime')) {
+                $mensagens[] = "Atenção: processamento bloqueado por leadtime faltante. Verifique seu e-mail para detalhes.";
+            }
+        }
 
         $mensagens[] = "Processamento iniciado. Você receberá o resultado por e‑mail.";
         $processado = true;
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -197,55 +234,57 @@ button:hover {
 
 <h2>Envio de Arquivos Compras PME</h2>
 
-<p>Cliente identificado: <strong><?= htmlspecialchars($_SESSION['nome']) ?></strong></p>
+<p>Cliente identificado: <strong><?= htmlspecialchars($nomeClienteTela) ?></strong></p>
 
-<form method="POST" enctype="multipart/form-data">
+<form method="post" enctype="multipart/form-data" onsubmit="mostrarAguarde()">
 
-<h3>Arquivo de Pedidos (.csv)</h3>
+<h3>Arquivo de Pedidos (.csv ou .xlsx)</h3>
 
 <p style="font-size:14px; color:#374151; background:#f9fafb; padding:10px; border-left:4px solid #2563eb; border-radius:6px;">
-    O arquivo deve conter:<br>
+    O arquivo deve conter (com cabeçalho na primeira linha):<br>
     1) identificação do pedido na primeira coluna;<br>
-    2) data do pedido no formato <strong>DD/MM/AAAA</strong> na segunda coluna;<br>
+    2) data do pedido no formato <strong>DD/MM/AAAA</strong> (ou <strong>DDMMAAAA</strong>) na segunda coluna;<br>
     3) identificação do sku/artigo/produto/item na terceira coluna;<br>
     4) código do fornecedor na quarta coluna;<br>
-    5) data desejada no formato <strong>DDMMAAAA</strong> na quinta coluna;<br>
-    6) quantidade desejada na sexta coluna.<br><br>
-    Todas as colunas devem ser formatadas como <strong>texto</strong>, exceto as colunas contendo datas.
+    5) data desejada no formato <strong>DDMMAAAA</strong> (ou <strong>DD/MM/AAAA</strong>) na quinta coluna;<br>
+    6) quantidade desejada na sexta coluna (sem separador de milhar por vírgula).<br><br>
+    Não inclua descrição confidencial do item nem valores monetários.
 </p>
 
-<input type="file" name="pedidos" required>
+<input type="file" name="pedidos" accept=".csv,.xlsx,.xls" required>
 
 
-<h3>Arquivo de Entregas (.csv)</h3>
+<h3>Arquivo de Entregas (.csv ou .xlsx)</h3>
 
 <p style="font-size:14px; color:#374151; background:#f9fafb; padding:10px; border-left:4px solid #2563eb; border-radius:6px;">
-    O arquivo deve conter:<br>
+    O arquivo deve conter (com cabeçalho na primeira linha):<br>
     1) identificação do pedido na primeira coluna;<br>
     2) identificação do sku/artigo/produto/item na segunda coluna;<br>
     3) código do fornecedor na terceira coluna;<br>
-    4) quantidade entregue na quarta coluna;<br>
-    5) data da entrega no formato <strong>DDMMAAAA</strong> na quinta coluna.<br><br>
-    Todas as colunas devem ser formatadas como <strong>texto</strong>, exceto a coluna contendo datas.
+    4) quantidade entregue na quarta coluna (sem separador de milhar por vírgula);<br>
+    5) data da entrega no formato <strong>DDMMAAAA</strong> (ou <strong>DD/MM/AAAA</strong>) na quinta coluna.
 </p>
 
-<input type="file" name="entregas" required>
+<input type="file" name="entregas" accept=".csv,.xlsx,.xls" required>
 
 
-<h3>Arquivo de Leadtime (.csv)</h3>
+<h3>Arquivo de Leadtime (.csv ou .xlsx)</h3>
 
 <p style="font-size:14px; color:#374151; background:#f9fafb; padding:10px; border-left:4px solid #2563eb; border-radius:6px;">
-    O arquivo deve conter:<br>
+    O arquivo deve conter (com cabeçalho na primeira linha):<br>
     1) código do fornecedor na primeira coluna;<br>
     2) identificação do sku/artigo/produto/item na segunda coluna;<br>
     3) leadtime em dias na terceira coluna (somente o número, sem escrever “dias”).<br><br>
-    Todas as colunas devem ser formatadas como <strong>texto</strong>.<br>
-    Caso algum sku não tenha leadtime, o sistema considerará automaticamente <strong>30 dias</strong>.
+    Caso algum fornecedor/SKU não tenha leadtime válido cadastrado, o processamento será bloqueado e você receberá um alerta por e-mail.
 </p>
 
-<input type="file" name="leadtime" required>
+<input type="file" name="leadtime" accept=".csv,.xlsx,.xls" required>
 
 <button type="submit">Enviar arquivos e iniciar processamento</button>
+
+<div id="aguarde" style="display:none; margin-top:15px;">
+⏳ Processando arquivos... por favor aguarde.
+</div>
 
 </form>
 
@@ -268,6 +307,21 @@ button:hover {
 <?php endif; ?>
 
 </div>
+
+
+<script>
+function mostrarAguarde() {
+    document.getElementById("aguarde").style.display = "block";
+
+    const botoes = document.querySelectorAll(
+        'button[type="submit"], input[type="submit"]'
+    );
+
+    botoes.forEach(btn => {
+        btn.disabled = true;
+    });
+}
+</script>
 
 </body>
 </html>
