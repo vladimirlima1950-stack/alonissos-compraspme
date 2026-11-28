@@ -265,6 +265,8 @@ def generate_excel_report(
     # Insere gráfico de linha do desempenho global ao longo do período
     if len(trend_rows) >= 1:
         chart = LineChart()
+        chart.y_axis.delete = False
+        chart.x_axis.delete = False
         chart.title = t("chart_global_title", resolved_lang)
         # chart.style = 10
         chart.y_axis.title = t("chart_global_y_axis", resolved_lang)
