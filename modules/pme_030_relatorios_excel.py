@@ -111,7 +111,6 @@ def generate_excel_report(
         """
         SELECT
             codigo_fornecedor,
-            nome_fornecedor,
             qtde_linhas_pedidas,
             qtde_linhas_atendidas,
             desempenho_fornecedor,
@@ -125,16 +124,15 @@ def generate_excel_report(
         ws=ws_glob_forn,
         headers=[
             t("col_fornecedor_codigo", resolved_lang),
-            t("col_fornecedor_nome", resolved_lang),
             t("col_qtde_linhas_pedidas", resolved_lang),
             t("col_qtde_linhas_atendidas", resolved_lang),
             t("col_desempenho_fornecedor", resolved_lang),
             t("col_atraso_medio_dias", resolved_lang),
         ],
         rows=glob_forn_rows,
-        int_cols=(3, 4),
-        pct_cols=(5,),
-        dec_cols=(6,),
+        int_cols=(2, 3),
+        pct_cols=(4,),
+        dec_cols=(5,),
     )
 
     # 2. Aba Desempenho_Mes_Forn
@@ -143,7 +141,6 @@ def generate_excel_report(
         """
         SELECT
             codigo_fornecedor,
-            nome_fornecedor,
             ano_mes,
             qtde_linhas_pedidas,
             qtde_linhas_atendidas,
@@ -157,15 +154,14 @@ def generate_excel_report(
         ws=ws_mes_forn,
         headers=[
             t("col_fornecedor_codigo", resolved_lang),
-            t("col_fornecedor_nome", resolved_lang),
             t("col_ano_mes", resolved_lang),
             t("col_qtde_linhas_pedidas", resolved_lang),
             t("col_qtde_linhas_atendidas", resolved_lang),
             t("col_desempenho_fornecedor", resolved_lang),
         ],
         rows=mes_forn_rows,
-        int_cols=(4, 5),
-        pct_cols=(6,),
+        int_cols=(3, 4),
+        pct_cols=(5,),
     )
 
     # 3. Aba Planejamento_Mes
@@ -174,7 +170,6 @@ def generate_excel_report(
         """
         SELECT
             codigo_fornecedor,
-            nome_fornecedor,
             pedido_FLT,
             pedido_SLT,
             ano_mes,
@@ -189,7 +184,6 @@ def generate_excel_report(
         ws=ws_plan_mes,
         headers=[
             t("col_fornecedor_codigo", resolved_lang),
-            t("col_fornecedor_nome", resolved_lang),
             t("col_pedido_flt", resolved_lang),
             t("col_pedido_slt", resolved_lang),
             t("col_ano_mes", resolved_lang),
@@ -197,8 +191,8 @@ def generate_excel_report(
             t("col_efetividade_planejamento", resolved_lang),
         ],
         rows=plan_mes_rows,
-        int_cols=(3, 4, 6),
-        pct_cols=(7,),
+        int_cols=(2, 3, 5),
+        pct_cols=(6,),
     )
 
     # 4. Aba Planejamento_Global
@@ -207,7 +201,6 @@ def generate_excel_report(
         """
         SELECT
             codigo_fornecedor,
-            nome_fornecedor,
             pedido_FLT,
             pedido_SLT,
             pedidos_colocados_total,
@@ -221,15 +214,14 @@ def generate_excel_report(
         ws=ws_plan_glob,
         headers=[
             t("col_fornecedor_codigo", resolved_lang),
-            t("col_fornecedor_nome", resolved_lang),
             t("col_pedido_flt", resolved_lang),
             t("col_pedido_slt", resolved_lang),
             t("col_pedidos_colocados_total", resolved_lang),
             t("col_efetividade_planejamento", resolved_lang),
         ],
         rows=plan_glob_rows,
-        int_cols=(3, 4, 5),
-        pct_cols=(6,),
+        int_cols=(2, 3, 4),
+        pct_cols=(5,),
     )
 
     # 5. Aba Evolucao_Global + Gráfico de desempenho global ao longo do período
