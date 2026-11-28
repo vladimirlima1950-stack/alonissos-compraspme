@@ -6,6 +6,8 @@ import logging
 from pathlib import Path
 from typing import Any, List, Optional, Sequence
 
+import math
+
 import duckdb
 import openpyxl
 from openpyxl.chart import LineChart, Reference
@@ -245,7 +247,10 @@ def generate_excel_report(
     
     # Ajusta dinamicamente o limite inferior do eixo Y
     min_perf = min(row[3] for row in trend_rows)
-    axis_min = max(0.0, round(min_perf - 0.05, 2))
+    axis_min = max(
+        0.0,
+        round((min_perf - 0.05) / 0.05) * 0.05
+    )
         
     
 
