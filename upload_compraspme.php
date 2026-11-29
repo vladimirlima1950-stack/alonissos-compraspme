@@ -11,15 +11,115 @@ $cliente = (string)$_SESSION['usuario'];
 $emailCliente = (string)$_SESSION['email'];
 $nomeClienteTela = (string)($_SESSION['nome'] ?? $cliente);
 $idiomaCliente = strtolower((string)($_SESSION['idioma'] ?? $_SESSION['lang'] ?? 'pt'));
+
 if (!in_array($idiomaCliente, ['pt', 'en'], true)) {
     $idiomaCliente = 'pt';
 }
 
+$txt = [
+    'pt' => [
+        'html_lang' => 'pt-BR',
+        'page_title' => 'Envio de Arquivos Compras PME - MUPE Consultoria',
+        'titulo' => 'Envio de Arquivos Compras PME',
+        'cliente_identificado' => 'Cliente identificado',
+        'arquivo_pedidos' => 'Arquivo de Pedidos (.csv ou .xlsx)',
+        'instrucoes_pedidos' => "O arquivo deve conter (com cabeçalho na primeira linha):<br>
+            1) identificação do pedido na primeira coluna;<br>
+            2) data do pedido no formato <strong>DD/MM/AAAA</strong> (ou <strong>DDMMAAAA</strong>) na segunda coluna;<br>
+            3) identificação do sku/artigo/produto/item na terceira coluna;<br>
+            4) código do fornecedor na quarta coluna;<br>
+            5) data desejada no formato <strong>DDMMAAAA</strong> (ou <strong>DD/MM/AAAA</strong>) na quinta coluna;<br>
+            6) quantidade desejada na sexta coluna (sem separador de milhar por vírgula).<br><br>
+            Não inclua descrição confidencial do item nem valores monetários.",
+        'arquivo_entregas' => 'Arquivo de Entregas (.csv ou .xlsx)',
+        'instrucoes_entregas' => "O arquivo deve conter (com cabeçalho na primeira linha):<br>
+            1) identificação do pedido na primeira coluna;<br>
+            2) identificação do sku/artigo/produto/item na segunda coluna;<br>
+            3) código do fornecedor na terceira coluna;<br>
+            4) quantidade entregue na quarta coluna (sem separador de milhar por vírgula);<br>
+            5) data da entrega no formato <strong>DDMMAAAA</strong> (ou <strong>DD/MM/AAAA</strong>) na quinta coluna.",
+        'arquivo_leadtime' => 'Arquivo de Leadtime (.csv ou .xlsx)',
+        'instrucoes_leadtime' => "O arquivo deve conter (com cabeçalho na primeira linha):<br>
+            1) código do fornecedor na primeira coluna;<br>
+            2) identificação do sku/artigo/produto/item na segunda coluna;<br>
+            3) leadtime em dias na terceira coluna (somente o número, sem escrever “dias”).<br><br>
+            Caso algum fornecedor/SKU não tenha leadtime válido cadastrado, o processamento será bloqueado e você receberá um alerta por e-mail.",
+        'enviar_processar' => 'Enviar arquivos e iniciar processamento',
+        'aguarde' => '⏳ Processando arquivos... por favor aguarde.',
+        'sucesso1' => 'Arquivos enviados com sucesso!',
+        'sucesso2' => 'O processamento foi iniciado automaticamente.',
+        'sucesso3' => 'O resultado será enviado para o e‑mail cadastrado.',
+        'voltar_site' => 'Voltar ao site MUPE Consultoria',
+        'processamento_iniciado' => 'Processamento iniciado. Você receberá o resultado por e‑mail.',
+        'alerta_leadtime' => 'Atenção: processamento bloqueado por leadtime faltante. Verifique seu e-mail para detalhes.',
+        'erro_envio' => "Arquivo '%s' não enviado.",
+        'erro_tipo' => "Erro: o arquivo '%s' deve ser .csv, .xlsx ou .xls",
+        'falha_comunicacao' => "Falha de comunicação ao enviar '%s'",
+        'resposta_invalida' => "Resposta inválida do servidor (HTTP %s) para '%s'.",
+        'aviso_processamento' => 'Aviso na chamada de processamento: ',
+        'label_pedidos' => 'Pedidos',
+        'label_entregas' => 'Entregas',
+        'label_leadtime' => 'Leadtime'
+    ],
+    'en' => [
+        'html_lang' => 'en',
+        'page_title' => 'Purchase Planning File Upload - MUPE Consulting',
+        'titulo' => 'Purchase Planning File Upload',
+        'cliente_identificado' => 'Logged-in customer',
+        'arquivo_pedidos' => 'Purchase Orders File (.csv or .xlsx)',
+        'instrucoes_pedidos' => "The file must include (with headers in the first row):<br>
+            1) purchase order ID in the first column;<br>
+            2) order date in <strong>MM/DD/YYYY</strong> or <strong>DD/MM/YYYY</strong> format in the second column;<br>
+            3) SKU / part / item ID in the third column;<br>
+            4) supplier code in the fourth column;<br>
+            5) requested delivery date in <strong>MM/DD/YYYY</strong> or <strong>DD/MM/YYYY</strong> format in the fifth column;<br>
+            6) requested quantity in the sixth column (no comma thousands separator).<br><br>
+            Do not include confidential item descriptions or monetary values.",
+        'arquivo_entregas' => 'Supplier Deliveries File (.csv or .xlsx)',
+        'instrucoes_entregas' => "The file must include (with headers in the first row):<br>
+            1) purchase order ID in the first column;<br>
+            2) SKU / part / item ID in the second column;<br>
+            3) supplier code in the third column;<br>
+            4) delivered quantity in the fourth column (no comma thousands separator);<br>
+            5) actual delivery date in <strong>MM/DD/YYYY</strong> or <strong>DD/MM/YYYY</strong> format in the fifth column.",
+        'arquivo_leadtime' => 'Supplier Lead Time File (.csv or .xlsx)',
+        'instrucoes_leadtime' => "The file must include (with headers in the first row):<br>
+            1) supplier code in the first column;<br>
+            2) SKU / part / item ID in the second column;<br>
+            3) lead time in days in the third column (numbers only, without the word “days”).<br><br>
+            If any supplier/SKU is missing a valid lead time, processing will be blocked and you will receive an email alert.",
+        'enviar_processar' => 'Upload Files and Start Analysis',
+        'aguarde' => '⏳ Processing files... please wait.',
+        'sucesso1' => 'Files uploaded successfully!',
+        'sucesso2' => 'Your analysis has started automatically.',
+        'sucesso3' => 'Results will be sent to your registered email address.',
+        'voltar_site' => 'Return to MUPE Consulting Website',
+        'processamento_iniciado' => 'Processing has started. Results will be delivered by email.',
+        'alerta_leadtime' => 'Processing blocked because one or more supplier lead times are missing. Please check your email for details.',
+        'erro_envio' => "File '%s' was not uploaded.",
+        'erro_tipo' => "Error: file '%s' must be .csv, .xlsx or .xls",
+        'falha_comunicacao' => "Communication error while uploading '%s'",
+        'resposta_invalida' => "Invalid server response (HTTP %s) for '%s'.",
+        'aviso_processamento' => 'Processing request warning: ',
+        'label_pedidos' => 'Purchase Orders',
+        'label_entregas' => 'Deliveries',
+        'label_leadtime' => 'Lead Time'
+    ]
+];
+
+function t(string $chave, ...$args): string
+{
+    global $txt, $idiomaCliente;
+    $template = $txt[$idiomaCliente][$chave] ?? $chave;
+    return !empty($args) ? sprintf($template, ...$args) : $template;
+}
+
 $railway_base = "https://alonissos-compraspme-production.up.railway.app";
 
-function enviarArquivoPME($campo, $endpoint, $railway_base, $clientId) {
+function enviarArquivoPME(string $campo, string $endpoint, string $railway_base, string $clientId): array
+{
     if (!isset($_FILES[$campo]) || $_FILES[$campo]['error'] !== UPLOAD_ERR_OK) {
-        return ['status' => 'erro', 'mensagem' => "Arquivo '$campo' não enviado."];
+        return ['status' => 'erro', 'mensagem' => t('erro_envio', $campo)];
     }
 
     $arquivo = $_FILES[$campo];
@@ -28,7 +128,7 @@ function enviarArquivoPME($campo, $endpoint, $railway_base, $clientId) {
     if (!in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
         return [
             'status' => 'erro',
-            'mensagem' => "Erro: o arquivo '$campo' deve ser .csv, .xlsx ou .xls"
+            'mensagem' => t('erro_tipo', $campo)
         ];
     }
 
@@ -54,9 +154,10 @@ function enviarArquivoPME($campo, $endpoint, $railway_base, $clientId) {
     curl_close($curl);
 
     if ($resposta === false || $resposta === '') {
+        $msg = t('falha_comunicacao', $campo);
         return [
             'status' => 'erro',
-            'mensagem' => "Falha de comunicação ao enviar '$campo'" . ($curlErr ? ": $curlErr" : "")
+            'mensagem' => $msg . ($curlErr ? ": $curlErr" : "")
         ];
     }
 
@@ -64,7 +165,7 @@ function enviarArquivoPME($campo, $endpoint, $railway_base, $clientId) {
     if (!is_array($decoded)) {
         return [
             'status' => 'erro',
-            'mensagem' => "Resposta inválida do servidor (HTTP $httpCode) para '$campo'."
+            'mensagem' => t('resposta_invalida', $httpCode, $campo)
         ];
     }
 
@@ -84,16 +185,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $okEntregas = (($respEntregas['status'] ?? '') === 'ok');
     $okLeadtime = (($respLeadtime['status'] ?? '') === 'ok');
 
-    $mensagens[] = "Pedidos: " . ($respPedidos['mensagem'] ?? '');
-    $mensagens[] = "Entregas: " . ($respEntregas['mensagem'] ?? '');
-    $mensagens[] = "Leadtime: " . ($respLeadtime['mensagem'] ?? '');
+    $mensagens[] = t('label_pedidos') . ": " . ($respPedidos['mensagem'] ?? '');
+    $mensagens[] = t('label_entregas') . ": " . ($respEntregas['mensagem'] ?? '');
+    $mensagens[] = t('label_leadtime') . ": " . ($respLeadtime['mensagem'] ?? '');
 
-    /* ============================================================
-       SOMENTE REGISTRA SE TODOS ESTIVEREM OK
-    ============================================================= */
     if ($okPedidos && $okEntregas && $okLeadtime) {
 
-        // REGISTRA O UPLOAD DO MÓDULO COMPRAS PME
         $stmt = $pdo->prepare("INSERT INTO uploads (cliente_id, tipo_arquivo) VALUES (:cliente_id, 'compraspme')");
         $stmt->execute([':cliente_id' => $cliente]);
 
@@ -116,24 +213,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         curl_close($curl);
 
         if ($respProc === false && $errProc) {
-            $mensagens[] = "Aviso na chamada de processamento: " . $errProc;
+            $mensagens[] = t('aviso_processamento') . $errProc;
         } else {
             $decodedProc = json_decode((string)$respProc, true);
             if (is_array($decodedProc) && (($decodedProc['status'] ?? '') === 'blocked_missing_leadtime')) {
-                $mensagens[] = "Atenção: processamento bloqueado por leadtime faltante. Verifique seu e-mail para detalhes.";
+                $mensagens[] = t('alerta_leadtime');
             }
         }
 
-        $mensagens[] = "Processamento iniciado. Você receberá o resultado por e‑mail.";
+        $mensagens[] = t('processamento_iniciado');
         $processado = true;
     }
 }
 ?>
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="<?= htmlspecialchars(t('html_lang')) ?>">
 <head>
 <meta charset="UTF-8">
-<title>Envio de Arquivos Compras PME - MUPE Consultoria</title>
+<title><?= htmlspecialchars(t('page_title')) ?></title>
 
 <style>
 body {
@@ -225,65 +322,48 @@ button:hover {
     background: #1d4ed8;
 }
 </style>
-
 </head>
 
 <body>
 
 <div class="container">
 
-<h2>Envio de Arquivos Compras PME</h2>
+<h2><?= htmlspecialchars(t('titulo')) ?></h2>
 
-<p>Cliente identificado: <strong><?= htmlspecialchars($nomeClienteTela) ?></strong></p>
+<p><?= htmlspecialchars(t('cliente_identificado')) ?>: <strong><?= htmlspecialchars($nomeClienteTela) ?></strong></p>
 
 <form method="post" enctype="multipart/form-data" onsubmit="mostrarAguarde()">
 
-<h3>Arquivo de Pedidos (.csv ou .xlsx)</h3>
+<h3><?= htmlspecialchars(t('arquivo_pedidos')) ?></h3>
 
 <p style="font-size:14px; color:#374151; background:#f9fafb; padding:10px; border-left:4px solid #2563eb; border-radius:6px;">
-    O arquivo deve conter (com cabeçalho na primeira linha):<br>
-    1) identificação do pedido na primeira coluna;<br>
-    2) data do pedido no formato <strong>DD/MM/AAAA</strong> (ou <strong>DDMMAAAA</strong>) na segunda coluna;<br>
-    3) identificação do sku/artigo/produto/item na terceira coluna;<br>
-    4) código do fornecedor na quarta coluna;<br>
-    5) data desejada no formato <strong>DDMMAAAA</strong> (ou <strong>DD/MM/AAAA</strong>) na quinta coluna;<br>
-    6) quantidade desejada na sexta coluna (sem separador de milhar por vírgula).<br><br>
-    Não inclua descrição confidencial do item nem valores monetários.
+    <?= t('instrucoes_pedidos') ?>
 </p>
 
 <input type="file" name="pedidos" accept=".csv,.xlsx,.xls" required>
 
 
-<h3>Arquivo de Entregas (.csv ou .xlsx)</h3>
+<h3><?= htmlspecialchars(t('arquivo_entregas')) ?></h3>
 
 <p style="font-size:14px; color:#374151; background:#f9fafb; padding:10px; border-left:4px solid #2563eb; border-radius:6px;">
-    O arquivo deve conter (com cabeçalho na primeira linha):<br>
-    1) identificação do pedido na primeira coluna;<br>
-    2) identificação do sku/artigo/produto/item na segunda coluna;<br>
-    3) código do fornecedor na terceira coluna;<br>
-    4) quantidade entregue na quarta coluna (sem separador de milhar por vírgula);<br>
-    5) data da entrega no formato <strong>DDMMAAAA</strong> (ou <strong>DD/MM/AAAA</strong>) na quinta coluna.
+    <?= t('instrucoes_entregas') ?>
 </p>
 
 <input type="file" name="entregas" accept=".csv,.xlsx,.xls" required>
 
 
-<h3>Arquivo de Leadtime (.csv ou .xlsx)</h3>
+<h3><?= htmlspecialchars(t('arquivo_leadtime')) ?></h3>
 
 <p style="font-size:14px; color:#374151; background:#f9fafb; padding:10px; border-left:4px solid #2563eb; border-radius:6px;">
-    O arquivo deve conter (com cabeçalho na primeira linha):<br>
-    1) código do fornecedor na primeira coluna;<br>
-    2) identificação do sku/artigo/produto/item na segunda coluna;<br>
-    3) leadtime em dias na terceira coluna (somente o número, sem escrever “dias”).<br><br>
-    Caso algum fornecedor/SKU não tenha leadtime válido cadastrado, o processamento será bloqueado e você receberá um alerta por e-mail.
+    <?= t('instrucoes_leadtime') ?>
 </p>
 
 <input type="file" name="leadtime" accept=".csv,.xlsx,.xls" required>
 
-<button type="submit">Enviar arquivos e iniciar processamento</button>
+<button type="submit"><?= htmlspecialchars(t('enviar_processar')) ?></button>
 
 <div id="aguarde" style="display:none; margin-top:15px;">
-⏳ Processando arquivos... por favor aguarde.
+    <?= htmlspecialchars(t('aguarde')) ?>
 </div>
 
 </form>
@@ -298,16 +378,15 @@ button:hover {
 
 <?php if ($processado): ?>
 <div class="sucesso">
-    <p><strong>Arquivos enviados com sucesso!</strong></p>
-    <p>O processamento foi iniciado automaticamente.</p>
-    <p>O resultado será enviado para o e‑mail cadastrado.</p>
+    <p><strong><?= htmlspecialchars(t('sucesso1')) ?></strong></p>
+    <p><?= htmlspecialchars(t('sucesso2')) ?></p>
+    <p><?= htmlspecialchars(t('sucesso3')) ?></p>
 </div>
 
-<a href="https://mupeconsult.com/" class="botao-voltar">Voltar ao site MUPE Consultoria</a>
+<a href="https://mupeconsult.com/" class="botao-voltar"><?= htmlspecialchars(t('voltar_site')) ?></a>
 <?php endif; ?>
 
 </div>
-
 
 <script>
 function mostrarAguarde() {
